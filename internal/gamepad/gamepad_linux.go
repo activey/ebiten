@@ -673,7 +673,7 @@ func (g *nativeGamepadImpl) vibrate(
 
 	effect := ff_effect{
 		typ: _FF_RUMBLE,
-		id:  g.ffEffectID,
+		id:  g.ffEffectID, // reuse the same id in order to avoid spamming device file
 		replay: ff_replay{
 			length: uint16(ms),
 			delay:  0,
@@ -692,6 +692,20 @@ func (g *nativeGamepadImpl) vibrate(
 		code:  uint16(effect.id),
 		value: 1,
 	}
+
+	// force effect remove after specified time
+	time.AfterFunc(ms*time.Millisecond, func() {
+		if g.fd == 0 {
+			return
+		}
+
+		ev := input_event{
+			typ:   unix.EV_FF,
+			code:  uint16(g.ffEffectID),
+			value: 0,
+		}
+		_ = writeInputEvent(g.fd, ev)
+	})
 
 	_ = writeInputEvent(g.fd, ev)
 }
